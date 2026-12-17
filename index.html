@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MY GROWTH OS — Dashboard</title>
+<meta name="claude:search" content="MY GROWTH OS is an offline personal development dashboard. It shows today's obligatory prayers, Sunnah rak'ahs, Quran pages and dhikr count, with weekly charts and a motivational panel. Dark navy theme, reads from IndexedDB. Similar to a habit tracker or ibadah tracker dashboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Amiri:wght@400;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#0B1220;--side:#111C2E;--card:#17263B;--blue:#38BDF8;--blue2:#60A5FA;--text:#F8FAFC;--muted:#94A3B8;--ok:#22C55E;--line:rgba(148,163,184,.14);--r:16px;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+.side{background:var(--side);border-right:1px solid var(--line);padding:24px 16px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;gap:6px}
+.brand{padding:4px 10px 22px}
+.brand b{display:block;font-size:19px;font-weight:800;letter-spacing:.04em}
+.brand b span{color:var(--blue)}
+.brand small{color:var(--muted);font-size:10.5px;letter-spacing:.14em}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav a,.nav .soon{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;color:var(--muted);text-decoration:none;font-size:14px;font-weight:500}
+.nav a.active{background:rgba(56,189,248,.12);color:var(--blue);font-weight:600;box-shadow:inset 3px 0 0 var(--blue)}
+.nav a:hover:not(.active){color:var(--text)}
+.nav .soon{opacity:.55;cursor:not-allowed}
+.nav .soon em{margin-left:auto;font-style:normal;font-size:10px;border:1px solid var(--line);padding:1px 7px;border-radius:99px}
+.spacer{flex:1}
+.status{margin-top:8px;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:12px;color:var(--muted);display:flex;gap:10px;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
+.status.ok .dot{background:var(--ok);box-shadow:0 0 0 4px rgba(34,197,94,.15)}
+.status.err .dot{background:#F87171}
+.status b{display:block;color:var(--text);font-weight:600;font-size:12.5px}
+main{padding:28px 32px 48px;min-width:0;max-width:1400px;width:100%}
+header{display:flex;align-items:center;gap:16px;margin-bottom:26px}
+header h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}
+header p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.menu{display:none;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;width:40px;height:40px;align-items:center;justify-content:center;cursor:pointer}
+.avatar{margin-left:auto;display:flex;align-items:center;gap:10px}
+.avatar i{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--blue2));color:#06243A;display:grid;place-items:center;font-style:normal;font-weight:800}
+.avatar span{font-size:13px;font-weight:600}
+.avatar small{display:block;color:var(--muted);font-weight:400;font-size:11.5px}
+.grid{display:grid;gap:18px}
+.stats{grid-template-columns:repeat(4,1fr);margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:0 8px 24px rgba(2,8,23,.28);min-width:0}
+.stat .top{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12.5px;font-weight:700;letter-spacing:.08em}
+.stat .ico{width:38px;height:38px;border-radius:11px;background:rgba(56,189,248,.12);color:var(--blue);display:grid;place-items:center}
+.stat .val{font-size:34px;font-weight:800;margin:14px 0 2px;letter-spacing:-.02em}
+.stat .val small{font-size:14px;color:var(--muted);font-weight:500;margin-left:4px}
+.stat .sub{color:var(--muted);font-size:12.5px;min-height:19px}
+.bar{height:6px;border-radius:9px;background:rgba(148,163,184,.16);margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--blue);border-radius:9px;transition:width .7s cubic-bezier(.2,.7,.2,1)}
+.bar i.full{background:var(--ok)}
+.charts{grid-template-columns:1fr 1fr;margin-bottom:18px}
+.card h2{margin:0;font-size:16px;font-weight:700}
+.card .hint{margin:2px 0 14px;color:var(--muted);font-size:12.5px}
+.chart{position:relative;height:280px}
+.empty{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:13.5px;gap:8px;border:1px dashed var(--line);border-radius:12px;padding:20px}
+.empty svg{width:28px;height:28px;color:var(--blue2)}
+.quote{position:relative;overflow:hidden;text-align:center;padding:44px 24px;margin-bottom:18px;background:radial-gradient(120% 140% at 50% 0%,rgba(56,189,248,.10),transparent 60%),var(--card)}
+.quote .deco{position:absolute;width:260px;height:260px;border:1px solid var(--line);border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%)}
+.quote .deco.d2{width:420px;height:420px;opacity:.6}
+.quote>*{position:relative}
+.quote .big{font-size:clamp(20px,2.6vw,28px);font-weight:700;letter-spacing:-.01em;margin:10px auto;max-width:780px}
+.quote .sm{font-size:clamp(15px,1.8vw,18px);color:var(--muted);max-width:640px;margin:10px auto 0}
+.quote svg{color:var(--blue)}
+.ov-list{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px}
+.ov-list div{background:rgba(11,18,32,.45);border:1px solid var(--line);border-radius:12px;padding:14px}
+.ov-list span{display:block;color:var(--muted);font-size:12.5px}
+.ov-list b{font-size:22px;font-weight:700}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:18px}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);font:600 13px 'Plus Jakarta Sans',system-ui,sans-serif;padding:12px 16px;cursor:pointer;white-space:nowrap;letter-spacing:.04em}
+.tabs button.on{color:var(--blue);border-color:var(--blue)}
+.btn{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 14px;font:600 13px 'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--blue)}.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#06243A}
+.ctitle h2{margin:0 0 2px;font-size:22px;letter-spacing:.02em}.ctitle p{margin:0 0 16px;color:var(--muted);font-size:13px;letter-spacing:.06em}
+.datebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:18px}
+.datebar input,.nin{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font:500 14px 'Plus Jakarta Sans',system-ui,sans-serif;color-scheme:dark}
+.badge{font-size:12px;color:var(--blue2);border:1px solid var(--line);border-radius:99px;padding:3px 10px}
+.sum{display:flex;gap:26px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;flex:1}
+.kv span{display:block;color:var(--muted);font-size:12.5px}.kv b{font-size:24px}.kv b.d{font-size:16px}
+.ring{width:110px;height:110px;fill:none}.ring circle{stroke-width:9}.ring .rt{stroke:rgba(148,163,184,.16)}
+.ring .rp{stroke:var(--blue);stroke-linecap:round;transform:rotate(-90deg);transform-origin:60px 60px;transition:stroke-dashoffset .6s}.ring .rp.full{stroke:var(--ok)}
+.ring text{fill:var(--text);stroke:none;font-weight:800;font-size:22px;font-family:inherit}
+.list{display:grid;gap:10px;margin-bottom:18px}
+.row{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:rgba(11,18,32,.4);flex-wrap:wrap}
+.row.on{border-color:rgba(34,197,94,.45)}
+.lb{display:flex;align-items:center;gap:14px;flex:1;cursor:pointer;min-width:200px;position:relative}
+.lb input{position:absolute;opacity:0;width:24px;height:24px;margin:0}
+.box{width:24px;height:24px;border-radius:8px;border:2px solid var(--muted);flex:none;display:grid;place-items:center}
+.lb input:checked+.box{background:var(--ok);border-color:var(--ok)}
+.lb input:checked+.box::after{content:'';width:6px;height:11px;border:solid #06240F;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.lb input:focus-visible+.box{outline:2px solid var(--blue);outline-offset:2px}
+.lb small{color:var(--muted)}
+.st{font-style:normal;font-size:12.5px;color:var(--muted)}.st.ok{color:var(--ok)}
+.step{display:flex;align-items:center;gap:8px;font-size:13px}
+.sub-h{margin:6px 0 10px;font-size:14px;letter-spacing:.06em}
+.hh{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tw{overflow-x:auto;margin-top:14px}
+.ht{width:100%;border-collapse:collapse;font-size:13px;min-width:480px}
+.ht th{color:var(--muted);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+.ht td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}.ht tr.cur td{background:rgba(56,189,248,.07)}
+.y{color:var(--ok);font-weight:700}.n{color:var(--muted)}
+.qin{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}.qin .nin{width:130px;font-size:28px;font-weight:700;text-align:center}
+.qin .btn{font-size:20px;padding:8px 18px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;margin-bottom:18px}
+.ar{font-family:'Amiri','Noto Naskh Arabic','Traditional Arabic',serif;font-size:25px;line-height:2;direction:rtl;text-align:right;margin:0 0 14px}
+.dc{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.dc .cnt{font-size:34px;font-weight:800;margin-right:auto}
+.dc .btn.pri{font-size:16px;padding:10px 22px}
+.man{margin-top:12px}.man .nin{flex:1;min-width:120px}.nin.bad{border-color:#F87171}.derr{color:#F87171;font-size:12px;flex-basis:100%}.derr:empty{display:none}
+.sform{display:grid;gap:22px;max-width:720px}.q{border:0;padding:0;margin:0;display:grid;gap:8px;min-width:0}
+.q label,.q legend{font-weight:600;font-size:14px;padding:0}
+.opts{display:flex;gap:10px}.opt{position:relative}.opt input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.opt span{display:block;padding:10px 28px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-weight:600;font-size:14px}
+.opt input:checked+span{background:rgba(56,189,248,.14);border-color:var(--blue);color:var(--blue)}
+.opt input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+textarea.nin{resize:vertical;width:100%;line-height:1.5}#skn{width:140px}
+.fa{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.msg{font-size:13px;color:var(--ok)}.msg.bad{color:#F87171}
+.sk{display:block;white-space:pre-wrap;overflow-wrap:anywhere;max-width:420px;min-width:160px}
+.sform .nin{width:100%}textarea.big{min-height:200px}
+.phead{display:none}.period{font-size:16px;margin:0 0 16px;color:var(--blue2)}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}@media (max-width:900px){.rgrid{grid-template-columns:1fr}}
+.rsec{margin-bottom:18px}.rsec h2{margin-bottom:4px}.none{margin:8px 0 0;font-size:13.5px}
+.cols{display:flex;gap:6px;align-items:flex-end;margin-top:14px}.col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.cb{height:110px;width:100%;display:flex;align-items:flex-end;background:rgba(148,163,184,.08);border-radius:6px;overflow:hidden}.cb i{display:block;width:100%;background:var(--blue);border-radius:6px 6px 0 0}
+.cv,.cl{font-size:11px;color:var(--muted);line-height:1.2}.dense .cv{display:none}.dense .cl{font-size:9px}
+.ar2{font-family:'Amiri','Noto Naskh Arabic','Traditional Arabic',serif;font-size:17px;display:block;text-align:right}
+.ht td b{font-weight:700}
+@media print{
+@page{size:A4;margin:14mm}
+html,body{background:#fff!important;color:#000!important}
+:root{padding:0!important}
+.side,.scrim,header,.noprint,.menu{display:none!important}
+.app{display:block}main{padding:0;max-width:none}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-shadow:none!important;transition:none!important}
+.phead{display:block;border-bottom:2px solid #000;margin-bottom:12px;padding-bottom:8px}.phead h1{font-size:20px;margin:0}.phead h2{font-size:16px;margin:2px 0}.phead p{margin:2px 0;font-size:12px}
+.period{color:#000;font-size:14px}
+.card{background:#fff!important;border:1px solid #bbb!important;border-radius:8px;break-inside:avoid;page-break-inside:avoid}
+.rsec:has(.tw.lg){break-inside:auto;page-break-inside:auto}
+.rsec h2,.card h2{break-after:avoid;color:#000}
+.card *,.ctitle *,.period{color:#000!important}.n,.cv,.cl,.stat .sub,.stat .top{color:#444!important}
+.stats{grid-template-columns:repeat(3,1fr)!important;gap:10px}.rgrid{grid-template-columns:1fr 1fr;gap:10px}
+.stat .val{font-size:24px}
+.tw{overflow:visible}.ht{min-width:0;font-size:11.5px}.ht th,.ht td{border-bottom:1px solid #ccc!important;color:#000!important}
+thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
+.cb{background:#eee!important}.cb i{background:#2563EB!important}
+}
+.ht tbody tr[data-act]{cursor:pointer}.ht tbody tr[data-act]:hover td{background:rgba(56,189,248,.06)}
+.hbanner{flex-basis:100%;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 16px;border:1px solid var(--blue);border-radius:12px;background:rgba(56,189,248,.1)}
+.hbanner b{display:block;font-size:14px}.hbanner span{font-size:12.5px;color:var(--muted)}
+.scrim{display:none}
+@media (max-width:1180px){.stats{grid-template-columns:repeat(2,1fr)}.charts{grid-template-columns:1fr}}
+@media (max-width:900px){
+ .app{grid-template-columns:1fr}
+ .side{position:fixed;z-index:30;left:0;top:0;width:270px;transform:translateX(-100%);transition:transform .25s;padding-top:calc(24px + env(safe-area-inset-top,0px))}
+ body.open .side{transform:none}
+ body.open .scrim{display:block;position:fixed;inset:0;background:rgba(2,8,23,.6);z-index:20}
+ .menu{display:flex}
+ main{padding:18px 16px 40px}
+ .avatar span{display:none}
+}
+@media (max-width:560px){.stats{grid-template-columns:1fr}.ov-list{grid-template-columns:repeat(2,1fr)}header h1{font-size:21px}.chart{height:240px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="app">
+ <aside class="side" id="side" aria-label="Main navigation">
+  <div class="brand"><b>MY GROWTH <span>OS</span></b><small>PERSONAL DEVELOPMENT SYSTEM</small></div>
+  <nav class="nav" id="nav"></nav>
+  <div class="spacer"></div>
+  <nav class="nav"><div class="soon" title="Coming soon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings<em>Soon</em></div></nav>
+  <div class="status" id="status"><span class="dot"></span><div><b id="stTitle">Connecting…</b><span id="stSub">Local database</span></div></div>
+ </aside>
+ <div class="scrim" id="scrim"></div>
+ <main>
+  <header>
+   <button class="menu" id="menu" aria-label="Open navigation"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+   <div><h1>Welcome Back!</h1><p id="today"></p></div>
+   <div class="avatar"><span>My Growth<small>Personal profile</small></span><i>G</i></div>
+  </header>
+  <div id="view"></div>
+ </main>
+</div>
+
+<script>
+/* ---------- Icons ---------- */
+const ICONS={
+ dashboard:'<path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/>',
+ cibaado:'<path d="M3 21h18M5 21V11a7 7 0 0 1 14 0v10M12 4V2M9 21v-5a3 3 0 0 1 6 0v5"/>',
+ skills:'<path d="M12 2l3 6 6.5 1-4.7 4.6 1.1 6.4L12 17l-5.9 3 1.1-6.4L2.5 9 9 8z"/>',
+ aqoon:'<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
+ languages:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/>',
+ reports:'<path d="M3 3v18h18M7 15l4-4 3 3 5-6"/>',
+ sunrise:'<path d="M12 3v4M4.2 10.2l2.8 2.8M19.8 10.2L17 13M2 18h20M7 18a5 5 0 0 1 10 0M8 6l4-3 4 3"/>',
+ moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8zM17 3v4M15 5h4"/>',
+ book:'<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
+ finger:'<path d="M12 11a2 2 0 0 0-2 2c0 3-.5 5-1.5 7M6 20c1-2 1.5-4 1.5-7a4.5 4.5 0 0 1 9 0c0 1.5 0 3-.5 5M3 12a9 9 0 0 1 18 0M12 15c0 2-.3 3.5-1 5M17.8 16.5c-.2 1-.5 2-.8 2.8M8 7.5A6 6 0 0 1 18 12"/>',
+ chart:'<path d="M3 3v18h18M8 17V11M13 17V7M18 17v-4"/>',
+ spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>'
+};
+const icon=n=>`<svg viewBox="0 0 24 24">${ICONS[n]}</svg>`;
+
+/* ---------- Database (shared by all future pages) ----------
+   store "ibadah": one record per local calendar day, keyPath "date" (YYYY-MM-DD)
+   { date, faral:[ 'Fajr'|'Dhuhr'|'Asr'|'Maghrib'|'Isha' ], sunnahRakaat:Number, quranPages:Number, dhikr:Number }
+   store "settings": { key, value }  e.g. { key:'sunnahTarget', value:12 } */
+const DB=(()=>{
+ let db;
+ const open=()=>new Promise((res,rej)=>{
+  const r=indexedDB.open('growth-os',1);
+  r.onupgradeneeded=()=>{const d=r.result;
+   if(!d.objectStoreNames.contains('ibadah'))d.createObjectStore('ibadah',{keyPath:'date'});
+   if(!d.objectStoreNames.contains('settings'))d.createObjectStore('settings',{keyPath:'key'});};
+  r.onsuccess=()=>{db=r.result;res(db)};r.onerror=()=>rej(r.error);
+ });
+ const req=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+ return{
+  open,
+  range:(a,b)=>req(db.transaction('ibadah').objectStore('ibadah').getAll(IDBKeyRange.bound(a,b))),
+  count:()=>req(db.transaction('ibadah').objectStore('ibadah').count()),
+  get:k=>req(db.transaction('ibadah').objectStore('ibadah').get(k)),
+  all:()=>req(db.transaction('ibadah').objectStore('ibadah').getAll()),
+  put:r=>new Promise((res,rej)=>{const t=db.transaction('ibadah','readwrite');t.objectStore('ibadah').put(r);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)}),
+  setting:async(k,def)=>{const x=await req(db.transaction('settings').objectStore('settings').get(k));return x?x.value:def}
+ };
+})();
+
+/* ---------- Dates (always local calendar dates) ---------- */
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const lastDays=(n,from=new Date())=>Array.from({length:n},(_,i)=>new Date(from.getFullYear(),from.getMonth(),from.getDate()-(n-1-i)));
+const PRAYERS=['Fajr','Dhuhr','Asr','Maghrib','Isha'];
+const faralCount=r=>r&&Array.isArray(r.faral)?new Set(r.faral.filter(p=>PRAYERS.includes(p))).size:0;
+const num=v=>Number.isFinite(+v)&&+v>0?+v:0;
+const fmt=n=>n.toLocaleString();
+
+/* ---------- Reusable components ---------- */
+function statCard({id,label,icon:ic}){
+ return `<article class="card stat" id="${id}"><div class="top"><span>${label}</span><div class="ico">${icon(ic)}</div></div>
+ <div class="val"><span data-v>0</span><small data-u></small></div><div class="sub" data-s></div><div class="bar"><i></i></div></article>`;
+}
+function setStat(id,{value,unit='',sub='',pct=null}){
+ const el=document.getElementById(id);if(!el)return;
+ el.querySelector('[data-v]').textContent=value;
+ el.querySelector('[data-u]').textContent=unit;
+ el.querySelector('[data-s]').textContent=sub;
+ const bar=el.querySelector('.bar');
+ if(pct===null){bar.style.display='none'}else{bar.style.display='';const i=bar.firstElementChild;i.style.width=Math.min(100,pct)+'%';i.classList.toggle('full',pct>=100)}
+}
+function chartCard({id,title,hint}){
+ return `<section class="card"><h2>${title}</h2><p class="hint">${hint}</p><div class="chart"><canvas id="${id}" aria-label="${title}" role="img"></canvas>
+ <div class="empty" id="${id}-empty">${icon('chart')}<span>No ibadah recorded in the last 7 days.<br>Your progress will appear here once you start logging.</span></div></div></section>`;
+}
+const charts={};
+function drawChart(id,config,hasData){
+ const empty=document.getElementById(id+'-empty'),cv=document.getElementById(id);
+ empty.style.display=hasData?'none':'flex';cv.style.visibility=hasData?'visible':'hidden';
+ if(charts[id]){charts[id].destroy();delete charts[id]}
+ if(hasData&&window.Chart)charts[id]=new Chart(cv,config);
+}
+
+/* ---------- Pages registry (add future pages here) ---------- */
+const PAGES=[
+ {id:'dashboard',label:'Dashboard',icon:'dashboard',ready:true},
+ {id:'cibaado',label:'Cibaado',icon:'cibaado',ready:true},
+ {id:'skills',label:'Skills',icon:'skills',ready:true},
+ {id:'aqoon',label:'Aqoon',icon:'aqoon',ready:true},
+ {id:'languages',label:'Languages',icon:'languages',ready:true},
+ {id:'reports',label:'Reports',icon:'reports',ready:true}
+];
+document.getElementById('nav').innerHTML=PAGES.map(p=>p.ready
+ ?`<a href="#${p.id}" data-p="${p.id}">${icon(p.icon)}${p.label}</a>`
+ :`<div class="soon" title="Coming soon">${icon(p.icon)}${p.label}<em>Soon</em></div>`).join('');
+
+/* ---------- Dashboard ---------- */
+const view=document.getElementById('view');
+const DASH_HTML=`
+<div class="grid stats">
+ ${statCard({id:'c-faral',label:'S.FARALKA',icon:'sunrise'})}
+ ${statCard({id:'c-sunne',label:'S.SUNNE',icon:'moon'})}
+ ${statCard({id:'c-quran',label:'QURAANKA',icon:'book'})}
+ ${statCard({id:'c-dhikr',label:'DIGRIGA',icon:'finger'})}
+</div>
+<div class="grid charts">
+ ${chartCard({id:'ch-week',title:'Weekly ibadah activity',hint:'Obligatory prayers completed per day, last 7 days'})}
+ ${chartCard({id:'ch-daily',title:'Daily spiritual activity',hint:'Faral, Sunnah, Quran pages and dhikr, last 7 days'})}
+</div>
+<section class="card quote">
+ <div class="deco"></div><div class="deco d2"></div>
+ ${icon('spark')}
+ <p class="big">Don't Believe in Luck, Only Believe in Your Allah.</p>
+ <p class="sm">Wax waliba ma fududa, lkn wax waliba waa suurtagal.</p>
+</section>
+<section class="card"><h2>TODAY'S OVERVIEW</h2>
+ <div class="ov-list">
+  <div><span>Faral prayers completed</span><b id="o-faral">0 / 5</b></div>
+  <div><span>Sunnah rak'ahs completed</span><b id="o-sunne">0</b></div>
+  <div><span>Quran pages read</span><b id="o-quran">0</b></div>
+  <div><span>Total dhikr count</span><b id="o-dhikr">0</b></div>
+ </div>
+</section>`;
+
+const dayFmt=new Intl.DateTimeFormat(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+const wk=new Intl.DateTimeFormat(undefined,{weekday:'short'});
+let shownKey=null;
+
+async function render(){
+ if(page!=='dashboard')return;
+ const now=new Date();
+ document.getElementById('today').textContent=dayFmt.format(now);
+ const days=lastDays(7,now),keys=days.map(key),todayKey=keys[6];
+ shownKey=todayKey;
+ const [rows,target]=await Promise.all([DB.range(keys[0],todayKey),DB.setting('sunnahTarget',12)]);
+ const byDate=Object.fromEntries(rows.map(r=>[r.date,r]));
+ const t=byDate[todayKey];
+ const f=faralCount(t),s=num(t&&t.sunnahRakaat),q=num(t&&t.quranPages),d=num(t&&t.dhikr);
+
+ setStat('c-faral',{value:f+'/5',sub:Math.round(f/5*100)+'% completed',pct:f/5*100});
+ setStat('c-sunne',{value:fmt(s),unit:"rak'ahs",sub:target?`Daily target: ${target}`:'',pct:target?s/target*100:null});
+ setStat('c-quran',{value:fmt(q),unit:q===1?'Page':'Pages',sub:'Read today',pct:null});
+ setStat('c-dhikr',{value:fmt(d),unit:'total',sub:'Recorded today',pct:null});
+ document.getElementById('o-faral').textContent=f+' / 5';
+ document.getElementById('o-sunne').textContent=fmt(s);
+ document.getElementById('o-quran').textContent=fmt(q);
+ document.getElementById('o-dhikr').textContent=fmt(d);
+
+ const labels=days.map((x,i)=>i===6?'Today':wk.format(x));
+ const series={f:keys.map(k=>faralCount(byDate[k])),s:keys.map(k=>num(byDate[k]&&byDate[k].sunnahRakaat)),q:keys.map(k=>num(byDate[k]&&byDate[k].quranPages)),d:keys.map(k=>num(byDate[k]&&byDate[k].dhikr))};
+ const hasData=rows.some(r=>faralCount(r)||num(r.sunnahRakaat)||num(r.quranPages)||num(r.dhikr));
+
+ Chart.defaults.color='#94A3B8';Chart.defaults.font.family="'Plus Jakarta Sans',system-ui,sans-serif";
+ const grid={color:'rgba(148,163,184,.12)'};
+ const tip={backgroundColor:'#0B1220',borderColor:'rgba(148,163,184,.25)',borderWidth:1,padding:10};
+ drawChart('ch-week',{type:'bar',data:{labels,datasets:[{label:'Completion',data:series.f.map(n=>n/5*100),backgroundColor:series.f.map(n=>n===5?'#22C55E':'#38BDF8'),borderRadius:8,maxBarThickness:38}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:c=>`${c.parsed.y}% (${series.f[c.dataIndex]}/5 prayers)`}}},
+   scales:{y:{min:0,max:100,ticks:{callback:v=>v+'%',stepSize:20},grid},x:{grid:{display:false}}}}},hasData);
+ drawChart('ch-daily',{data:{labels,datasets:[
+   {type:'bar',label:'Faral prayers',data:series.f,backgroundColor:'#38BDF8',borderRadius:5,yAxisID:'y'},
+   {type:'bar',label:"Sunnah rak'ahs",data:series.s,backgroundColor:'#60A5FA',borderRadius:5,yAxisID:'y'},
+   {type:'bar',label:'Quran pages',data:series.q,backgroundColor:'#22C55E',borderRadius:5,yAxisID:'y'},
+   {type:'line',label:'Dhikr (right axis)',data:series.d,borderColor:'#F8FAFC',backgroundColor:'#F8FAFC',tension:.35,pointRadius:3,yAxisID:'y1'}]},
+  options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{boxWidth:10,boxHeight:10,usePointStyle:true}},tooltip:tip},
+   scales:{y:{beginAtZero:true,grid,title:{display:true,text:'Prayers · rak\'ahs · pages'}},y1:{beginAtZero:true,position:'right',grid:{display:false},title:{display:true,text:'Dhikr'}},x:{grid:{display:false}}}}},hasData);
+
+ const n=await DB.count();
+ setStatus('ok','Local data connected',`${n} day${n===1?'':'s'} saved on this device`);
+}
+function setStatus(kind,t,s){const el=document.getElementById('status');el.className='status '+kind;document.getElementById('stTitle').textContent=t;document.getElementById('stSub').textContent=s}
+
+/* ---------- Boot, live refresh, midnight rollover ---------- */
+async function start(){
+ try{await DB.open()}catch(e){setStatus('err','Database unavailable','IndexedDB could not be opened');return}
+ setStatus('ok','Local data connected','Database ready');route();
+ const refresh=()=>render().catch(console.error);
+ try{new BroadcastChannel('growth-os').onmessage=refresh}catch(e){}   // future pages: postMessage('changed') after saving
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+ window.addEventListener('focus',refresh);
+ setInterval(()=>{if(key(new Date())!==shownKey||!document.hidden)refresh()},30000);
+}
+const body=document.body;
+document.getElementById('menu').onclick=()=>body.classList.toggle('open');
+document.getElementById('scrim').onclick=()=>body.classList.remove('open');
+/* ---------- Cibaado module (writes to the same 'ibadah' store) ---------- */
+const FARAL=[['Fajr','S.SUBAX'],['Dhuhr','S.DUHUR'],['Asr','S.CASAR'],['Maghrib','S.MAQRIB'],['Isha','S.CISHA']];
+const SUNNE=[['sb','2 RAKACO BEFORE SUBAX',2],['dh','4 RAKCO BEFORE DUHUR',4],['ad','2 RAKCO AFTER DUHUR',2],['mg','2 RAKCO AFTER MAQRIB',2],['is','2 RAKCO AFTER CISHA',2]];
+const EXTRA=[['duxa','S.DUXA',2],['layl','S.LAYL',2],['witri','S.WITRI',1]];
+const DHIKR=['الاستغفار','لا حول ولا قوة إلا بالله','لا اله الا الله وحده لاشريك له له الملك وله الحمد وهو على كل شيء قدير','سبحان الله وبحمده','لا اله الا انت سبحانك اني كنت من الظالمين'];
+const TABS=[['faral','SALAADA FARALKA'],['sunne','SALAADAHA SUNNE'],['quran','QURAANKA'],['dhikr','DIGRIGA']];
+const TITLES={faral:['SALAADA FARALKA'],sunne:['SALAADAHA SUNNAHA','SALAAHDAHA GUUD EE SUNNAHA'],quran:['QURAAN TRACKER'],dhikr:['DIGRIGA']};
+const int=v=>Math.max(0,Math.floor(+v||0));
+const pk=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const shift=(k,n)=>{const d=pk(k);return key(new Date(d.getFullYear(),d.getMonth(),d.getDate()+n))};
+const todayK=()=>key(new Date());
+const longD=new Intl.DateTimeFormat(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+let page='',cTab='faral',cDate=todayK(),tok=0,chain=Promise.resolve();const H={},dIn=[];
+const bc=(()=>{try{return new BroadcastChannel('growth-os')}catch(e){return null}})();
+const blank=date=>({date,faral:[],sunnahDone:[],sunnahExtra:{},sunnahRakaat:0,quranPages:0,dhikr:0,dhikrCounts:[0,0,0,0,0],skillLearned:null,skillText:'',skillLessons:0,skillLessonsText:'',aqoonLearned:null,aqoonText:'',bookRead:null,bookName:'',langStudied:null,langName:'',langText:''});
+function recalc(r){
+ r.faral=[...new Set(r.faral.filter(p=>PRAYERS.includes(p)))];
+ let t=0;SUNNE.forEach(([id,,n])=>{if(r.sunnahDone.includes(id))t+=n});
+ EXTRA.forEach(([id])=>{if(r.sunnahDone.includes(id))t+=int(r.sunnahExtra[id])});
+ r.sunnahRakaat=t;r.dhikrCounts=r.dhikrCounts.map(int);r.dhikr=r.dhikrCounts.reduce((a,b)=>a+b,0);r.quranPages=int(r.quranPages);
+}
+// one record per date: read, change, recalc totals, put (same key = update, never a duplicate)
+function save(fn){
+ const date=cDate;
+ const p=chain.then(async()=>{const r=Object.assign(blank(date),await DB.get(date)||{});fn(r);recalc(r);await DB.put(r)});
+ chain=p.catch(()=>{});
+ return p.then(()=>{bc&&bc.postMessage('changed');return cView()}).catch(e=>{console.error(e);setStatus('err','Could not save','Please try again')});
+}
+const ring=p=>`<svg class="ring" viewBox="0 0 120 120" role="img" aria-label="${Math.round(p)} percent"><circle class="rt" cx="60" cy="60" r="52"/><circle class="rp ${p>=100?'full':''}" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="${326.7*(1-Math.min(100,p)/100)}"/><text x="60" y="66" text-anchor="middle">${Math.round(p)}%</text></svg>`;
+const kv=(l,v,c='')=>`<div><span>${l}</span><b class="${c}">${v}</b></div>`;
+const rowH=(act,k,name,on,rk='',extra='')=>`<div class="row ${on?'on':''}"><label class="lb"><input type="checkbox" data-act="${act}" data-k="${k}" ${on?'checked':''}><span class="box"></span><b>${name}</b>${rk?`<small>${rk}</small>`:''}</label>${extra}<em class="st ${on?'ok':''}">${on?'Completed':'Not completed'}</em></div>`;
+function histSec(head,rows,always){
+ const open=always||H[cTab];
+ const tbl=rows.length?`<div class="tw"><table class="ht"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(([d,cells])=>`<tr class="${d===cDate?'cur':''}" data-act="edit" data-date="${d}" tabindex="0" title="Open this day to view and edit it"><td>${longD.format(pk(d))}</td>${cells.map(c=>`<td>${c}</td>`).join('')}<td><button class="btn" data-act="edit" data-date="${d}">${d===cDate?'Editing':'Edit'}</button></td></tr>`).join('')}</tbody></table></div>`:`<p class="hint" style="margin-top:14px">No records yet. Entries appear here once you save them.</p>`;
+ return `<section class="card"><div class="hh"><h2>HISTORY</h2>${always?'':`<button class="btn" data-act="hist" aria-expanded="${!!open}">${open?'Hide history':'Show history'}</button>`}</div>${open?tbl:''}</section>`;
+}
+const desc=(all,f)=>all.filter(f).sort((a,b)=>b.date.localeCompare(a.date));
+
+async function cView(){
+ if(page==='skills')return sView();
+ if(page==='aqoon')return aView();
+ if(page==='languages')return lView();
+ if(page==='reports')return rView();
+ const my=++tok;
+ if(cDate>todayK())cDate=todayK();
+ const[rec,all]=await Promise.all([DB.get(cDate),DB.all()]);
+ if(my!==tok||page!=='cibaado')return;
+ const r=Object.assign(blank(cDate),rec||{}),today=todayK(),isT=cDate===today,lab=longD.format(pk(cDate));
+ let body='';
+ if(cTab==='faral'){
+  const f=r.faral.length,p=f/5*100;
+  body=`<section class="card sum">${ring(p)}<div class="kv">${kv('Date',lab,'d')}${kv('Completed prayers',f+'/5')}${kv('Daily completion',Math.round(p)+'%')}</div></section>
+  <div class="list">${FARAL.map(([k,n])=>rowH('faral',k,n,r.faral.includes(k))).join('')}</div>`
+   +histSec(['Date',...FARAL.map(x=>x[1]),'Completed'],desc(all,x=>faralCount(x)>0).map(x=>[x.date,[...FARAL.map(([k])=>x.faral.includes(k)?'<span class="y">✓</span>':'<span class="n">–</span>'),faralCount(x)+'/5']]));
+ }
+ if(cTab==='sunne'){
+  const d=r.sunnahDone.length,p=d/8*100;
+  body=`<section class="card sum">${ring(p)}<div class="kv">${kv('Date',lab,'d')}${kv('Sunnah prayers completed',d+' / 8')}${kv("Total rak'ahs",r.sunnahRakaat)}</div></section>
+  <div class="list">${SUNNE.map(([k,n,c])=>rowH('sun',k,n,r.sunnahDone.includes(k),c+" rak'ahs")).join('')}</div>
+  <h3 class="sub-h">SALAAHA GUUD EE SUNNAHA</h3>
+  <div class="list">${EXTRA.map(([k,n])=>{const on=r.sunnahDone.includes(k),c=int(r.sunnahExtra[k]);return rowH('sun',k,n,on,'',on?`<div class="step"><button class="btn" data-act="ex" data-k="${k}" data-d="-1" aria-label="Fewer rak'ahs">−</button><span>${c} rak'ahs</span><button class="btn" data-act="ex" data-k="${k}" data-d="1" aria-label="More rak'ahs">+</button></div>`:'')}).join('')}</div>`
+   +histSec(['Date','Prayers',"Rak'ahs"],desc(all,x=>(x.sunnahDone||[]).length>0).map(x=>[x.date,[x.sunnahDone.map(i=>([...SUNNE,...EXTRA].find(z=>z[0]===i)||[0,i])[1]).join(', '),x.sunnahRakaat]]));
+ }
+ if(cTab==='quran'){
+  const ws=(()=>{const n=new Date(),w=(n.getDay()+6)%7;return key(new Date(n.getFullYear(),n.getMonth(),n.getDate()-w))})();
+  const sum=f=>all.filter(f).reduce((a,x)=>a+int(x.quranPages),0);
+  const wk=sum(x=>x.date>=ws&&x.date<=today),mo=sum(x=>x.date.slice(0,7)===today.slice(0,7)),tot=sum(()=>true);
+  const kp=tot?((tot-1)%604+1)/604*100:0;
+  body=`<div class="grid stats" style="margin-bottom:18px">
+  ${[['Pages read',r.quranPages+' pages',isT?'Today':lab],['This week',wk+' pages','Since Monday'],['This month',mo+' pages',new Intl.DateTimeFormat(undefined,{month:'long'}).format(new Date())],['Khatam progress',Math.round(kp)+'%',tot+' pages in total · '+Math.floor(tot/604)+' khatam completed']].map(([a,b,c],i)=>`<article class="card stat"><div class="top"><span>${a.toUpperCase()}</span></div><div class="val">${b}</div><div class="sub">${c}</div>${i===3?`<div class="bar"><i class="${kp>=100?'full':''}" style="width:${kp}%"></i></div>`:''}</article>`).join('')}</div>
+  <section class="card" style="margin-bottom:18px"><h2>PAGES READ ${isT?'TODAY':'ON '+lab.toUpperCase()}</h2><p class="hint">Enter the total for this day. Saving replaces the earlier number, it never adds to it. Reference: 604 pages (Madinah Mushaf).</p>
+  <div class="qin"><button class="btn" data-act="q-" aria-label="One page less">−</button><input class="nin" id="qin" data-act="q-set" type="number" min="0" max="604" step="1" inputmode="numeric" value="${r.quranPages}" aria-label="Pages read"><button class="btn" data-act="q+" aria-label="One page more">+</button><button class="btn pri" data-act="q-save">Save</button></div></section>`
+   +histSec(['Date','Pages read','Daily progress'],desc(all,x=>int(x.quranPages)>0).map(x=>[x.date,[int(x.quranPages),`<div class="bar" style="min-width:90px;margin:0"><i style="width:${Math.min(100,int(x.quranPages)/604*100)}%"></i></div><span class="n">${(int(x.quranPages)/604*100).toFixed(1)}% of the Mushaf</span>`]]));
+ }
+ if(cTab==='dhikr'){
+  body=`<div class="dgrid">${DHIKR.map((t,i)=>`<article class="card"><p class="ar" dir="rtl" lang="ar">${t}</p><div class="dc"><span class="cnt">${r.dhikrCounts[i]}</span><button class="btn" data-act="d-" data-i="${i}" aria-label="Subtract one">−1</button><button class="btn" data-act="d0" data-i="${i}">Reset</button><button class="btn pri" data-act="d+" data-i="${i}">+1</button></div><div class="dc man"><input class="nin dadd" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Enter a number" data-i="${i}" value="${dIn[i]||''}" aria-label="Number to add"><button class="btn" data-act="d-add" data-i="${i}">Add</button><small class="derr" id="derr${i}" role="alert"></small></div></article>`).join('')}</div>
+  <section class="card sum"><div class="kv">${kv(isT?'TOTAL DHIKR TODAY':'TOTAL DHIKR ON '+lab.toUpperCase(),fmt(r.dhikr))}</div></section>`
+   +histSec(['Date',...DHIKR.map((_,i)=>'Dhikr '+(i+1)),'Total'],desc(all,x=>int(x.dhikr)>0).map(x=>[x.date,[...(x.dhikrCounts||[0,0,0,0,0]).map(int),`<b>${fmt(int(x.dhikr))}</b>`]]));
+ }
+ const t=TITLES[cTab];
+ view.innerHTML=`<div class="tabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===cTab}" class="${k===cTab?'on':''}" data-act="tab" data-tab="${k}">${l}</button>`).join('')}</div>
+ <div class="ctitle"><h2>${t[0]}</h2>${t[1]?`<p>${t[1]}</p>`:''}</div>
+ <div class="datebar"><button class="btn" data-act="day-prev" aria-label="Previous day">‹</button><input type="date" data-act="date" value="${cDate}" max="${today}" aria-label="Choose date"><button class="btn" data-act="day-next" aria-label="Next day" ${isT?'disabled':''}>›</button><button class="btn" data-act="day-today" ${isT?'disabled':''}>Today</button>${isT?'':histBanner()}</div>${body}`;
+}
+function act(el){
+ const a=el.dataset.act,k=el.dataset.k,i=+el.dataset.i,on=el.checked;
+ const qv=()=>int(document.getElementById('qin').value);
+ const setQ=v=>save(r=>{r.quranPages=Math.min(604,v)});
+ switch(a){
+  case'tab':cTab=el.dataset.tab;return cView();
+  case'day-prev':cDate=shift(cDate,-1);return cView();
+  case'day-next':cDate=shift(cDate,1);return cView();
+  case'day-today':cDate=todayK();return cView();
+  case'date':if(el.value&&el.value<=todayK())cDate=el.value;return cView();
+  case'hist':H[cTab]=!H[cTab];return cView();
+  case'edit':cDate=el.dataset.date;window.scrollTo({top:0,behavior:'smooth'});return cView();
+  case'rtab':rTab=el.dataset.r;return cView();
+  case'month':if(el.value&&el.value<=todayK().slice(0,7))rMonth=el.value;return cView();
+  case'm-prev':case'm-next':{const[y,m]=rMonth.split('-').map(Number),k=key(new Date(y,m-1+(a==='m-next'?1:-1),1)).slice(0,7);if(k<=todayK().slice(0,7))rMonth=k;return cView()}
+  case'lg-save':{const q=view.querySelector('input[name=lgs]:checked'),msg=document.getElementById('lgmsg');
+   if(!q){msg.className='msg bad';msg.textContent='Choose Haa or Maya first.';return}
+   const nm=document.getElementById('lgn').value.trim().slice(0,100),tx=document.getElementById('lgt').value.trim().slice(0,5000),v=q.value;
+   sNote='Saved for '+longD.format(pk(cDate))+'.';
+   return save(r=>{r.langStudied=v;r.langName=nm;r.langText=tx})}
+  case'aq-save':{const g=n=>view.querySelector(`input[name=${n}]:checked`),a=g('aql'),b=g('bkr'),msg=document.getElementById('aqmsg');
+   if(!a||!b){msg.className='msg bad';msg.textContent='Answer both Haa / Maya questions first.';return}
+   const txt=document.getElementById('aqt').value.trim().slice(0,5000),bn=document.getElementById('bkn').value.trim().slice(0,200),av=a.value,bv=b.value;
+   sNote='Saved for '+longD.format(pk(cDate))+'.';
+   return save(r=>{r.aqoonLearned=av;r.aqoonText=txt;r.bookRead=bv;r.bookName=bn})}
+  case'sk-save':{const q=view.querySelector('input[name=skl]:checked'),msg=document.getElementById('skmsg');
+   if(!q){msg.className='msg bad';msg.textContent='Choose Haa or Maya first.';return}
+   const txt=document.getElementById('skt').value.trim().slice(0,2000),lt=document.getElementById('skl').value.trim().slice(0,5000);
+   
+   const yes=q.value;sNote='Saved for '+longD.format(pk(cDate))+'.';
+   return save(r=>{r.skillLearned=yes;r.skillText=txt;r.skillLessonsText=lt})}
+  case'faral':return save(r=>{r.faral=on?[...r.faral,k]:r.faral.filter(x=>x!==k)});
+  case'sun':return save(r=>{if(on){if(!r.sunnahDone.includes(k))r.sunnahDone.push(k);const x=EXTRA.find(z=>z[0]===k);if(x&&!int(r.sunnahExtra[k]))r.sunnahExtra[k]=x[2]}else r.sunnahDone=r.sunnahDone.filter(x=>x!==k)});
+  case'ex':{const d=+el.dataset.d;return save(r=>{r.sunnahExtra[k]=Math.min(50,Math.max(1,int(r.sunnahExtra[k])+d))})}
+  case'q-set':case'q-save':return setQ(qv());
+  case'q+':return setQ(qv()+1);
+  case'q-':return setQ(Math.max(0,qv()-1));
+  case'd+':return save(r=>{r.dhikrCounts[i]=int(r.dhikrCounts[i])+1});
+  case'd-add':{const inp=view.querySelector(`.dadd[data-i="${i}"]`),v=inp.value.trim();
+   if(!/^\d{1,9}$/.test(v)||+v<1){inp.classList.add('bad');document.getElementById('derr'+i).textContent='Enter a whole number greater than 0.';return}
+   dIn[i]='';const n=+v;return save(r=>{r.dhikrCounts[i]=int(r.dhikrCounts[i])+n})}
+  case'd-':return save(r=>{r.dhikrCounts[i]=Math.max(0,int(r.dhikrCounts[i])-1)});
+  case'd0':return save(r=>{r.dhikrCounts[i]=0});
+ }
+}
+view.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(el&&el.tagName!=='INPUT'&&page!=='dashboard')act(el)});
+view.addEventListener('change',e=>{const el=e.target.closest('[data-act]');if(el&&el.tagName==='INPUT'&&page!=='dashboard')act(el)});
+view.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='qin')e.target.blur();if(e.target.matches('tr[data-act=edit]')){e.preventDefault();e.target.click()}if(e.target.classList.contains('dadd')){e.preventDefault();view.querySelector(`[data-act="d-add"][data-i="${e.target.dataset.i}"]`).click()}});
+view.addEventListener('input',e=>{const t=e.target;if(!t.classList.contains('dadd'))return;t.value=t.value.replace(/\D/g,'').slice(0,9);dIn[+t.dataset.i]=t.value;t.classList.remove('bad');const m=document.getElementById('derr'+t.dataset.i);if(m)m.textContent=''});
+
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let sNote='';
+/* ---------- Skills page (same 'ibadah' record per date: skillLearned, skillText, skillLessons) ---------- */
+async function sView(){
+ const my=++tok;
+ if(cDate>todayK())cDate=todayK();
+ const[rec,all]=await Promise.all([DB.get(cDate),DB.all()]);
+ if(my!==tok||page!=='skills')return;
+ const r=Object.assign(blank(cDate),rec||{}),today=todayK(),isT=cDate===today,yn=r.skillLearned,note=sNote;sNote='';
+ const rows=desc(all,x=>x.skillLearned||(x.skillText||'').trim()||(x.skillLessonsText||'').trim()||int(x.skillLessons)>0).map(x=>[x.date,[x.skillLearned==='yes'?'<span class="y">Haa</span>':x.skillLearned==='no'?'<span class="n">Maya</span>':'<span class="n">\u2013</span>',`<span class="sk">${esc(x.skillText)||'\u2013'}</span>`,lsn(x)]]);
+ view.innerHTML=`<div class="ctitle"><h2>Skills Development</h2><p>Record what you learned or improved on this day.</p></div>
+ <div class="datebar"><button class="btn" data-act="day-prev" aria-label="Previous day">\u2039</button><input type="date" data-act="date" value="${cDate}" max="${today}" aria-label="Choose date"><button class="btn" data-act="day-next" aria-label="Next day" ${isT?'disabled':''}>\u203a</button><button class="btn" data-act="day-today" ${isT?'disabled':''}>Today</button>${isT?'':histBanner()}</div>
+ <section class="card" style="margin-bottom:18px"><div class="sform">
+  <fieldset class="q"><legend>Wax ma kuu soo kordhay maanta xirfadaha?</legend><div class="opts"><label class="opt"><input type="radio" name="skl" value="yes" ${yn==='yes'?'checked':''}><span>Haa</span></label><label class="opt"><input type="radio" name="skl" value="no" ${yn==='no'?'checked':''}><span>Maya</span></label></div></fieldset>
+  <div class="q"><label for="skt">Xirfada noocee ah ayaad ku soo kordhisay?</label><textarea id="skt" class="nin" rows="4" maxlength="2000" placeholder="Describe the skill you learned or improved today">${esc(r.skillText)}</textarea></div>
+  <div class="q"><label for="skl">Casharradee ayaad baratay?</label><textarea id="skl" class="nin big" rows="8" maxlength="5000" placeholder="Write the names and details of the lessons you learned">${esc(r.skillLessonsText)}</textarea>${!r.skillLessonsText&&int(r.skillLessons)>0?`<small class="n">Earlier entry: ${int(r.skillLessons)} lessons (that number is kept in your records).</small>`:''}</div>
+  <div class="fa"><button class="btn pri" data-act="sk-save">Save</button><span class="msg" id="skmsg" role="status">${esc(note)}</span></div>
+ </div></section>`+histSec(['Date','New skill','Skill description','Lessons learned'],rows,true);
+}
+
+const lsn=x=>(x.skillLessonsText||'').trim()?`<span class="sk">${esc(x.skillLessonsText)}</span>`:int(x.skillLessons)>0?`<span class="n">${int(x.skillLessons)} lessons (earlier entry)</span>`:'<span class="n">–</span>';
+const ynb=v=>v==='yes'?'<span class="y">Haa</span>':v==='no'?'<span class="n">Maya</span>':'<span class="n">–</span>';
+const yesno=(name,v)=>`<div class="opts"><label class="opt"><input type="radio" name="${name}" value="yes" ${v==='yes'?'checked':''}><span>Haa</span></label><label class="opt"><input type="radio" name="${name}" value="no" ${v==='no'?'checked':''}><span>Maya</span></label></div>`;
+/* ---------- Aqoon page (same 'ibadah' record per date: aqoonLearned, aqoonText, bookRead, bookName) ---------- */
+async function aView(){
+ const my=++tok;
+ if(cDate>todayK())cDate=todayK();
+ const[rec,all]=await Promise.all([DB.get(cDate),DB.all()]);
+ if(my!==tok||page!=='aqoon')return;
+ const r=Object.assign(blank(cDate),rec||{}),today=todayK(),isT=cDate===today,note=sNote;sNote='';
+ const rows=desc(all,x=>x.aqoonLearned||x.bookRead||(x.aqoonText||'').trim()||(x.bookName||'').trim()).map(x=>[x.date,[ynb(x.aqoonLearned),`<span class="sk">${esc(x.aqoonText)||'–'}</span>`,ynb(x.bookRead),`<span class="sk">${esc(x.bookName)||'–'}</span>`]]);
+ view.innerHTML=`<div class="ctitle"><h2>Aqoon Development</h2><p>Record the knowledge you gained and the books you read on this day.</p></div>
+ <div class="datebar"><button class="btn" data-act="day-prev" aria-label="Previous day">‹</button><input type="date" data-act="date" value="${cDate}" max="${today}" aria-label="Choose date"><button class="btn" data-act="day-next" aria-label="Next day" ${isT?'disabled':''}>›</button><button class="btn" data-act="day-today" ${isT?'disabled':''}>Today</button>${isT?'':histBanner()}</div>
+ <section class="card" style="margin-bottom:18px"><div class="sform">
+  <fieldset class="q"><legend>Aqoon ma baratay maanta?</legend>${yesno('aql',r.aqoonLearned)}</fieldset>
+  <div class="q"><label for="aqt">Aqoon noocee ah ayaad baratay?</label><textarea id="aqt" class="nin big" rows="8" maxlength="5000" placeholder="Describe the knowledge or information you learned today">${esc(r.aqoonText)}</textarea></div>
+  <fieldset class="q"><legend>Book ma akhriday maanta?</legend>${yesno('bkr',r.bookRead)}</fieldset>
+  <div class="q"><label for="bkn">Book magaciisa sheeg?</label><input id="bkn" class="nin" type="text" maxlength="200" autocomplete="off" placeholder="Name of the book" value="${esc(r.bookName)}"></div>
+  <div class="fa"><button class="btn pri" data-act="aq-save">Save</button><span class="msg" id="aqmsg" role="status">${esc(note)}</span></div>
+ </div></section>`+histSec(['Date','Aqoon ma baratay?','Knowledge learned','Book ma akhriday?','Book name'],rows,true);
+}
+
+/* ---------- Languages page (same 'ibadah' record per date: langStudied, langName, langText) ---------- */
+async function lView(){
+ const my=++tok;
+ if(cDate>todayK())cDate=todayK();
+ const[rec,all]=await Promise.all([DB.get(cDate),DB.all()]);
+ if(my!==tok||page!=='languages')return;
+ const r=Object.assign(blank(cDate),rec||{}),today=todayK(),isT=cDate===today,note=sNote;sNote='';
+ const rows=desc(all,x=>x.langStudied||(x.langName||'').trim()||(x.langText||'').trim()).map(x=>[x.date,[ynb(x.langStudied),`<span class="sk">${esc(x.langName)||'–'}</span>`,`<span class="sk">${esc(x.langText)||'–'}</span>`]]);
+ view.innerHTML=`<div class="ctitle"><h2>Language Learning</h2><p>Record the language you studied and what you learned on this day.</p></div>
+ <div class="datebar"><button class="btn" data-act="day-prev" aria-label="Previous day">‹</button><input type="date" data-act="date" value="${cDate}" max="${today}" aria-label="Choose date"><button class="btn" data-act="day-next" aria-label="Next day" ${isT?'disabled':''}>›</button><button class="btn" data-act="day-today" ${isT?'disabled':''}>Today</button>${isT?'':histBanner()}</div>
+ <section class="card" style="margin-bottom:18px"><div class="sform">
+  <fieldset class="q"><legend>Luuqada ma baratay maanta?</legend>${yesno('lgs',r.langStudied)}</fieldset>
+  <div class="q"><label for="lgn">Luuqada noocee ah ayaad baratay?</label><input id="lgn" class="nin" type="text" maxlength="100" autocomplete="off" placeholder="For example English or Arabic" value="${esc(r.langName)}"></div>
+  <div class="q"><label for="lgt">Maxaad ka baratay maanta?</label><textarea id="lgt" class="nin big" rows="8" maxlength="5000" placeholder="Write the words, grammar, lessons or anything else you learned">${esc(r.langText)}</textarea></div>
+  <div class="fa"><button class="btn pri" data-act="lg-save">Save</button><span class="msg" id="lgmsg" role="status">${esc(note)}</span></div>
+ </div></section>`+histSec(['Date','Luuqada ma baratay?','Language','What I learned'],rows,true);
+}
+
+/* ---------- Reports page (read-only; recalculated from the shared records every time) ---------- */
+let rTab='daily',rMonth=todayK().slice(0,7);
+const mlab=m=>{const[y,mo]=m.split('-').map(Number);return new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric'}).format(new Date(y,mo-1,1))};
+const none='<p class="n none">No records available</p>';
+const dl=d=>longD.format(pk(d));
+const hasCib=x=>!!x&&(faralCount(x)>0||int(x.sunnahRakaat)>0||(x.sunnahDone||[]).length>0||int(x.quranPages)>0||int(x.dhikr)>0);
+const hasSk=x=>!!(x.skillLearned||(x.skillText||'').trim()||(x.skillLessonsText||'').trim()||int(x.skillLessons)>0);
+const hasAq=x=>!!(x.aqoonLearned||(x.aqoonText||'').trim());
+const hasBk=x=>!!(x.bookRead||(x.bookName||'').trim());
+const hasLg=x=>!!(x.langStudied||(x.langName||'').trim()||(x.langText||'').trim());
+const T=s=>`<span class="sk">${esc(s)||'–'}</span>`;
+const rtbl=(head,rows)=>rows.length?`<div class="tw ${rows.length>8?'lg':''}"><table class="ht"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(c=>`<tr>${c.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:none;
+const sec=(t,h)=>`<section class="card rsec"><h2>${t}</h2>${h}</section>`;
+const statH=(l,v,s)=>`<article class="card stat"><div class="top"><span>${l.toUpperCase()}</span></div><div class="val">${v}</div><div class="sub">${s}</div></article>`;
+const cols=(vals,labels,dense)=>{const mx=Math.max(...vals,1);return `<div class="cols ${dense?'dense':''}">${vals.map((v,i)=>`<div class="col"><span class="cv">${fmt(v)}</span><div class="cb"><i style="height:${v/mx*100}%"></i></div><span class="cl">${labels[i]}</span></div>`).join('')}</div>`};
+const dhikrTbl=(counts,total)=>total>0?rtbl(['Dhikr','Count'],[...DHIKR.map((t,i)=>[`<span class="ar2" dir="rtl" lang="ar">${t}</span>`,fmt(counts[i])]),['<b>Total</b>',`<b>${fmt(total)}</b>`]]):none;
+const mods=recs=>{
+ const s=recs.filter(hasSk),a=recs.filter(hasAq),b=recs.filter(hasBk),l=recs.filter(hasLg);
+ return sec('Skills',rtbl(['Date','New skill','Skill description','Lessons learned'],s.map(x=>[dl(x.date),ynb(x.skillLearned),T(x.skillText),lsn(x)])))
+ +sec('Aqoon',rtbl(['Date','Aqoon ma baratay?','Knowledge learned'],a.map(x=>[dl(x.date),ynb(x.aqoonLearned),T(x.aqoonText)])))
+ +sec('Books',rtbl(['Date','Book ma akhriday?','Book name'],b.map(x=>[dl(x.date),ynb(x.bookRead),T(x.bookName)])))
+ +sec('Languages',rtbl(['Date','Studied?','Language','What I learned'],l.map(x=>[dl(x.date),ynb(x.langStudied),T(x.langName),T(x.langText)])));
+};
+async function rView(){
+ const my=++tok;
+ if(cDate>todayK())cDate=todayK();
+ const all=await DB.all();
+ if(my!==tok||page!=='reports')return;
+ all.sort((a,b)=>a.date.localeCompare(b.date));
+ const today=todayK(),isT=cDate===today;
+ let recs,period,body='',ctl='';
+ const TL={daily:'Daily Report',weekly:'Weekly Report',monthly:'Monthly Report'};
+ if(rTab==='daily'){
+  const r=all.find(x=>x.date===cDate);recs=r?[r]:[];period=dl(cDate);
+  ctl=`<div class="datebar"><button class="btn" data-act="day-prev" aria-label="Previous day">‹</button><input type="date" data-act="date" value="${cDate}" max="${today}" aria-label="Choose date"><button class="btn" data-act="day-next" aria-label="Next day" ${isT?'disabled':''}>›</button><button class="btn" data-act="day-today" ${isT?'disabled':''}>Today</button></div>`;
+  let cib=none,dh=none;
+  if(hasCib(r)){
+   const f=faralCount(r),names=FARAL.filter(([k])=>r.faral.includes(k)).map(x=>x[1]).join(', ')||'None';
+   const sn=(r.sunnahDone||[]).map(i=>{const z=[...SUNNE,...EXTRA].find(q=>q[0]===i);if(!z)return i;return EXTRA.includes(z)?`${z[1]} (${int((r.sunnahExtra||{})[i])} rak'ahs)`:z[1]}).join(', ')||'None';
+   cib=rtbl(['Item','Record'],[['Salaadaha Faralka',`<b>${f} / 5</b> (${Math.round(f/5*100)}%)<br>${names}`],['Salaadaha Sunne',`<b>${int(r.sunnahRakaat)} rak'ahs</b><br>${esc(sn)}`],['Quran pages read',`<b>${int(r.quranPages)}</b>`]]);
+   dh=dhikrTbl((r.dhikrCounts||[0,0,0,0,0]).map(int),int(r.dhikr));
+  }
+  body=sec('Cibaado: Prayers and Quran',cib)+sec('Dhikr',dh)+mods(recs);
+ }else{
+  let dayKeys,nd,labels;
+  if(rTab==='weekly'){dayKeys=lastDays(7).map(key);nd=7;recs=all.filter(x=>dayKeys.includes(x.date));period=dl(dayKeys[0])+' to '+dl(dayKeys[6]);labels=dayKeys.map(k=>wk.format(pk(k)));ctl=`<p class="hint">Showing the latest 7 days, ending today.</p>`}
+  else{
+   const[y,m]=rMonth.split('-').map(Number),dim=new Date(y,m,0).getDate();
+   dayKeys=Array.from({length:dim},(_,i)=>`${rMonth}-${pad(i+1)}`);nd=rMonth===today.slice(0,7)?+today.slice(8):dim;
+   recs=all.filter(x=>x.date.slice(0,7)===rMonth);period=mlab(rMonth);labels=dayKeys.map((_,i)=>i+1);
+   ctl=`<div class="datebar"><button class="btn" data-act="m-prev" aria-label="Previous month">‹</button><input type="month" data-act="month" value="${rMonth}" max="${today.slice(0,7)}" aria-label="Choose month"><button class="btn" data-act="m-next" aria-label="Next month" ${rMonth>=today.slice(0,7)?'disabled':''}>›</button></div>`;
+  }
+  const by=Object.fromEntries(recs.map(x=>[x.date,x]));
+  const A={faral:0,full:0,sun:0,sunN:0,q:0,d:0,dc:[0,0,0,0,0],cib:0};
+  recs.forEach(x=>{const f=faralCount(x);A.faral+=f;if(f===5)A.full++;A.sun+=int(x.sunnahRakaat);A.sunN+=(x.sunnahDone||[]).length;A.q+=int(x.quranPages);A.d+=int(x.dhikr);(x.dhikrCounts||[]).forEach((v,i)=>{A.dc[i]+=int(v)});if(hasCib(x))A.cib++});
+  const yes=(f,k)=>recs.filter(x=>x[k]==='yes').length,books=new Set(recs.filter(x=>x.bookRead==='yes'&&(x.bookName||'').trim()).map(x=>x.bookName.trim().toLowerCase())).size;
+  const pct=nd?Math.round(A.faral/(nd*5)*100):0,per=rTab==='weekly'?'this week':'this month';
+  const ch=(t,f)=>`<div class="card"><h2>${t}</h2>${cols(dayKeys.map(k=>f(by[k])),labels,rTab==='monthly')}</div>`;
+  body=`<div class="grid stats" style="margin-bottom:18px">${statH('Prayer completion',pct+'%',`${A.faral} of ${nd*5} faral prayers`)}${statH('Full days',A.full,'Days with 5 of 5 prayers')}${statH("Sunnah rak'ahs",fmt(A.sun),A.sunN+' Sunnah prayers')}${statH('Quran pages',fmt(A.q),'Read '+per)}${statH('Total dhikr',fmt(A.d),'Counted '+per)}${statH('Skills days',yes(0,'skillLearned'),'Days answered Haa')}${statH('Aqoon days',yes(0,'aqoonLearned'),'Days answered Haa')}${statH('Books read',yes(0,'bookRead'),books+' different titles named')}${statH('Language days',yes(0,'langStudied'),'Days answered Haa')}</div>`
+  +(A.cib?`<div class="rgrid">${ch('Faral prayers per day (of 5)',x=>faralCount(x))}${ch("Sunnah rak'ahs per day",x=>int(x&&x.sunnahRakaat))}${ch('Quran pages per day',x=>int(x&&x.quranPages))}${ch('Dhikr per day',x=>int(x&&x.dhikr))}</div>`+sec('Daily breakdown',rtbl(['Date','Faral','Sunnah rak\'ahs','Quran pages','Dhikr'],recs.filter(hasCib).map(x=>[dl(x.date),faralCount(x)+' / 5',int(x.sunnahRakaat),int(x.quranPages),fmt(int(x.dhikr))])))+sec('Dhikr totals by item',dhikrTbl(A.dc,A.d)):sec('Cibaado: Prayers, Quran and Dhikr',none))
+  +mods(recs);
+ }
+ view.innerHTML=`<div class="noprint"><div class="ctitle"><h2>My Progress Reports</h2><p>Built from your saved records. To save a PDF, use this page's Export → PDF option (A4, black on white).</p></div>
+ <div class="tabs" role="tablist">${Object.entries(TL).map(([k,l])=>`<button role="tab" aria-selected="${k===rTab}" class="${k===rTab?'on':''}" data-act="rtab" data-r="${k}">${l}</button>`).join('')}</div>${ctl}</div>
+ <div class="phead"><h1>MY GROWTH OS</h1><h2>My Progress Reports</h2><p>Generated ${dl(today)}</p></div>
+ <h3 class="period">${TL[rTab]}: ${period}</h3>${body}`;
+}
+const histBanner=()=>`<div class="hbanner" role="status"><div><b>Editing Historical Record — ${dl(cDate)}</b><span>Your changes update this date only. Today's record is not touched.</span></div><button class="btn pri" data-act="day-today">Return to Today</button></div>`;
+
+/* ---------- Router ---------- */
+function route(){
+ const id=(h=>['cibaado','skills','aqoon','languages','reports'].includes(h)?h:'dashboard')(location.hash.slice(1));
+ if(id===page)return;
+ page=id;tok++;
+ document.querySelectorAll('#nav a').forEach(a=>{const o=a.dataset.p===id;a.classList.toggle('active',o);o?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+ body.classList.remove('open');
+ if(id==='dashboard'){view.innerHTML=DASH_HTML;render().catch(e=>{console.error(e);setStatus('err','Could not read data','Reload the page to try again')})}
+ else{cDate=todayK();cView().catch(e=>{console.error(e);setStatus('err','Could not read data','Reload the page to try again')})}
+ window.scrollTo(0,0);
+}
+addEventListener('hashchange',route);
+start();
+</script>
+</body>
+</html>
