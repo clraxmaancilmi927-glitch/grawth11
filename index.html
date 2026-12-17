@@ -166,15 +166,30 @@ thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
 @media (max-width:560px){.stats{grid-template-columns:1fr}.ov-list{grid-template-columns:repeat(2,1fr)}header h1{font-size:21px}.chart{height:240px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+#auth{position:fixed;inset:0;z-index:99;background:var(--bg);display:none;align-items:center;justify-content:center;padding:20px}
+#auth.show{display:flex}
+#auth .box{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:28px}
+#auth h1{margin:0 0 4px;font-size:22px}#auth p{margin:0 0 18px;color:var(--muted);font-size:13px}
+#auth input{width:100%;box-sizing:border-box;margin-bottom:12px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:500 14px system-ui,sans-serif}
+#auth input:focus{outline:none;border-color:var(--blue)}
+#auth .btn{width:100%;padding:12px}#auth .sw{margin-top:14px;text-align:center;font-size:13px;color:var(--muted)}
+#auth .sw a{color:var(--blue);cursor:pointer;font-weight:600}#auth .msg{min-height:18px;margin:0 0 10px;font-size:13px;color:#F87171}
+#logout{margin:0 18px 10px;width:calc(100% - 36px)}
 </style>
 </head>
 <body>
+<div id="auth"><div class="box"><h1 id="aT">Gal akoonkaaga</h1><p id="aS">Xogtaada waxaad ka arki kartaa qalab kasta.</p>
+<input id="aE" type="email" placeholder="Email" autocomplete="email"><input id="aP" type="password" placeholder="Password (ugu yaraan 6)" autocomplete="current-password">
+<div class="msg" id="aM"></div><button class="btn pri" id="aB">Gal</button>
+<div class="sw"><span id="aW">Akoon ma lihid?</span> <a id="aL">Is-diiwaangeli</a></div></div></div>
 <div class="app">
  <aside class="side" id="side" aria-label="Main navigation">
   <div class="brand"><b>MY GROWTH <span>OS</span></b><small>PERSONAL DEVELOPMENT SYSTEM</small></div>
   <nav class="nav" id="nav"></nav>
   <div class="spacer"></div>
   <nav class="nav"><div class="soon" title="Coming soon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings<em>Soon</em></div></nav>
+  <button class="btn" id="logout" hidden>Logout</button>
   <div class="status" id="status"><span class="dot"></span><div><b id="stTitle">Connecting…</b><span id="stSub">Local database</span></div></div>
  </aside>
  <div class="scrim" id="scrim"></div>
@@ -188,6 +203,7 @@ thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
  </main>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 /* ---------- Icons ---------- */
 const ICONS={
@@ -212,8 +228,8 @@ const icon=n=>`<svg viewBox="0 0 24 24">${ICONS[n]}</svg>`;
    store "settings": { key, value }  e.g. { key:'sunnahTarget', value:12 } */
 const DB=(()=>{
  let db;
- const open=()=>new Promise((res,rej)=>{
-  const r=indexedDB.open('growth-os',1);
+ const open=(name)=>new Promise((res,rej)=>{
+  const r=indexedDB.open(name||'growth-os',1);
   r.onupgradeneeded=()=>{const d=r.result;
    if(!d.objectStoreNames.contains('ibadah'))d.createObjectStore('ibadah',{keyPath:'date'});
    if(!d.objectStoreNames.contains('settings'))d.createObjectStore('settings',{keyPath:'key'});};
@@ -226,7 +242,8 @@ const DB=(()=>{
   count:()=>req(db.transaction('ibadah').objectStore('ibadah').count()),
   get:k=>req(db.transaction('ibadah').objectStore('ibadah').get(k)),
   all:()=>req(db.transaction('ibadah').objectStore('ibadah').getAll()),
-  put:r=>new Promise((res,rej)=>{const t=db.transaction('ibadah','readwrite');t.objectStore('ibadah').put(r);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)}),
+  putLocal:r=>new Promise((res,rej)=>{const t=db.transaction('ibadah','readwrite');t.objectStore('ibadah').put(r);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)}),
+  put:async function(r){r._u=Date.now();await this.putLocal(r);Cloud.push(r).catch(e=>{console.warn('cloud push failed',e);Cloud.dirty=true})},
   setting:async(k,def)=>{const x=await req(db.transaction('settings').objectStore('settings').get(k));return x?x.value:def}
  };
 })();
@@ -349,18 +366,71 @@ async function render(){
    scales:{y:{beginAtZero:true,grid,title:{display:true,text:'Prayers · rak\'ahs · pages'}},y1:{beginAtZero:true,position:'right',grid:{display:false},title:{display:true,text:'Dhikr'}},x:{grid:{display:false}}}}},hasData);
 
  const n=await DB.count();
- setStatus('ok','Local data connected',`${n} day${n===1?'':'s'} saved on this device`);
+ setStatus(Cloud.dirty?'err':'ok',Cloud.dirty?'Offline: saved on this device':'Synced',`${Cloud.email||''} · ${n} day${n===1?'':'s'}`);
 }
 function setStatus(kind,t,s){const el=document.getElementById('status');el.className='status '+kind;document.getElementById('stTitle').textContent=t;document.getElementById('stSub').textContent=s}
 
 /* ---------- Boot, live refresh, midnight rollover ---------- */
+const SB_URL='https://jcrweytyeaxztabruszm.supabase.co',SB_KEY='sb_publishable_LnDEadPOhbhR51jgTxYfWQ_BGbeh-eI';
+const sb=window.supabase.createClient(SB_URL,SB_KEY);
+const Cloud={uid:null,email:'',dirty:false,
+ push:async r=>{if(!Cloud.uid)return;const{error}=await sb.from('ibadah').upsert({user_id:Cloud.uid,date:r.date,data:r,updated_at:new Date().toISOString()});if(error)throw error;Cloud.dirty=false},
+ sync:async()=>{
+  let cloud=[],from=0;
+  for(;;){const{data,error}=await sb.from('ibadah').select('date,data').order('date').range(from,from+999);if(error)throw error;cloud=cloud.concat(data);if(data.length<1000)break;from+=1000}
+  const local=await DB.all(),lm=new Map(local.map(r=>[r.date,r])),cm=new Map(cloud.map(x=>[x.date,x.data]));
+  let changed=0;const up=[];
+  for(const[d,c]of cm){const l=lm.get(d);if(!l||(c._u||0)>(l._u||0)){await DB.putLocal(c);changed++}else if((l._u||0)>(c._u||0))up.push(l)}
+  for(const[d,l]of lm)if(!cm.has(d))up.push(l);
+  if(up.length){const{error}=await sb.from('ibadah').upsert(up.map(r=>({user_id:Cloud.uid,date:r.date,data:r,updated_at:new Date().toISOString()})));if(error)throw error}
+  Cloud.dirty=false;return changed}};
+async function legacyRows(){try{
+ if(indexedDB.databases&&!(await indexedDB.databases()).some(x=>x.name==='growth-os'))return[];
+ return await new Promise(res=>{const r=indexedDB.open('growth-os');r.onerror=()=>res([]);r.onsuccess=()=>{const d=r.result;
+  if(!d.objectStoreNames.contains('ibadah')){d.close();return res([])}
+  const q=d.transaction('ibadah').objectStore('ibadah').getAll();q.onsuccess=()=>{d.close();res(q.result)};q.onerror=()=>{d.close();res([])}}})}catch(e){return[]}}
+/* ---------- Login screen ---------- */
+let signup=false;const $=id=>document.getElementById(id);
+function authMode(s){signup=s;$('aT').textContent=s?'Samee akoon cusub':'Gal akoonkaaga';$('aB').textContent=s?'Is-diiwaangeli':'Gal';
+ $('aW').textContent=s?'Akoon horey ma leedahay?':'Akoon ma lihid?';$('aL').textContent=s?'Gal':'Is-diiwaangeli';$('aP').autocomplete=s?'new-password':'current-password';$('aM').textContent=''}
+$('aL').onclick=()=>authMode(!signup);
+async function doAuth(){
+ const email=$('aE').value.trim(),password=$('aP').value;$('aM').textContent='';
+ if(!email||password.length<6){$('aM').textContent='Geli email sax ah iyo password ugu yaraan 6 xaraf.';return}
+ $('aB').disabled=true;
+ const{data,error}=signup?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
+ $('aB').disabled=false;
+ if(error){$('aM').textContent=error.message;return}
+ if(!data.session){$('aM').textContent='Hubi emailkaaga si aad u xaqiijiso akoonka, ka dibna gal.';return}
+ boot(data.session.user)}
+$('aB').onclick=doAuth;$('aP').addEventListener('keydown',e=>{if(e.key==='Enter')doAuth()});
+$('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
+
+/* ---------- Boot, live refresh, midnight rollover ---------- */
+let booted=false;
 async function start(){
- try{await DB.open()}catch(e){setStatus('err','Database unavailable','IndexedDB could not be opened');return}
- setStatus('ok','Local data connected','Database ready');route();
+ const{data:{session}}=await sb.auth.getSession();
+ if(!session){$('auth').classList.add('show');return}
+ boot(session.user)}
+async function boot(user){
+ if(booted)return;booted=true;
+ Cloud.uid=user.id;Cloud.email=user.email;$('auth').classList.remove('show');$('logout').hidden=false;
+ try{await DB.open('growth-os-'+user.id)}catch(e){setStatus('err','Database unavailable','IndexedDB could not be opened');return}
+ // first account on this device claims the old local-only data
+ if(!localStorage.getItem('growth-os-legacy-claimed')){
+  for(const r of await legacyRows())await DB.putLocal(r);
+  localStorage.setItem('growth-os-legacy-claimed',user.id)}
+ setStatus('ok','Syncing…',user.email);
+ try{await Cloud.sync()}catch(e){console.warn(e);Cloud.dirty=true}
+ route();
  const refresh=()=>render().catch(console.error);
- try{new BroadcastChannel('growth-os').onmessage=refresh}catch(e){}   // future pages: postMessage('changed') after saving
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
- window.addEventListener('focus',refresh);
+ let last=Date.now();
+ const resync=async()=>{if(Date.now()-last<15000)return;last=Date.now();
+  try{const n=await Cloud.sync();if(n){const p=page;page='';route();}}catch(e){Cloud.dirty=true}};
+ try{new BroadcastChannel('growth-os').onmessage=refresh}catch(e){}
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){resync();refresh()}});
+ window.addEventListener('focus',()=>{resync();refresh()});
+ window.addEventListener('online',()=>{last=0;resync()});
  setInterval(()=>{if(key(new Date())!==shownKey||!document.hidden)refresh()},30000);
 }
 const body=document.body;
